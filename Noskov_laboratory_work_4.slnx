@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Noskov_laboratory_work_4.vcxproj" />
+  <Project Path="Noskov_laboratory_work_4.vcxproj" Id="9008ab40-18e7-4ed8-bca5-19f1b4965f19" />
 </Solution>
