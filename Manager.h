@@ -37,8 +37,10 @@ private:
     void showNetwork() const;
     void showTopologicalSort() const;
     bool readStationPair(int& sourceId, int& sinkId) const;
-    void showMaxFlow() const;
-    void showShortestPath() const;
+    void showMaxFlowOld() const;
+    void showShortestPathOld() const;
+    void showMaxFlowLecture() const;
+    void showShortestPathLecture() const;
 
     void save() const;
     void load();

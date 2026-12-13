@@ -16,6 +16,7 @@ double Pipe::getLength() const { return length; }
 int Pipe::getDiameter() const { return diameter; }
 bool Pipe::isRepairing() const { return repairing; }
 
+// Старая версия: производительность в целых условных единицах.
 long long Pipe::getCapacity() const {
     if (repairing) return 0;
 
@@ -28,6 +29,16 @@ long long Pipe::getCapacity() const {
         correctionFactor));
 }
 
+// Лекционная версия: производительность в м^3/сут.
+double Pipe::getPerformance() const {
+    if (repairing) return 0;
+
+    return 0.0384 * std::sqrt(
+        std::pow(diameter * 0.001, 5) / (length * 1000)) *
+        60 * 60 * 24;
+}
+
+// Задание 2, часть 1: расчет веса трубы.
 double Pipe::getWeight() const {
     if (repairing) return std::numeric_limits<double>::infinity();
     return length;

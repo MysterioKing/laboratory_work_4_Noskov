@@ -22,6 +22,7 @@ public:
     int getDiameter() const;
     bool isRepairing() const;
     long long getCapacity() const;
+    double getPerformance() const;
     double getWeight() const;
     void setRepairing(bool value);
     void print() const;

@@ -104,15 +104,15 @@ std::vector<int> GasNetwork::topologicalSort(
     hasCycle = result.size() != stations.size();
     return result;
 }
-
-long long GasNetwork::calculateMaxFlow(
+// Старая версия Эдмондса-Карпа.
+long long GasNetwork::calculateMaxFlowOld(
     int sourceId, int sinkId,
     const std::unordered_map<int, Pipe>& pipes) const {
     std::unordered_map<int, std::unordered_map<int, long long>> capacity;
     std::unordered_map<int, std::vector<int>> graph;
 
-    for (const auto& connection : connections)
-        for (const auto& input : connection.second)
+    for (const auto& connection : connections) {
+        for (const auto& input : connection.second) {
             for (const auto& pipeItem : input.second) {
                 auto pipe = pipes.find(pipeItem.first);
                 if (pipe == pipes.end()) continue;
@@ -127,6 +127,8 @@ long long GasNetwork::calculateMaxFlow(
                     graph[to].push_back(from);
                 }
             }
+        }
+    }
 
     std::unordered_map<int, std::unordered_map<int, long long>> residual =
         capacity;
@@ -173,16 +175,78 @@ long long GasNetwork::calculateMaxFlow(
     return maxFlow;
 }
 
-std::vector<int> GasNetwork::findShortestPath(
+// Лекционная версия Эдмондса-Карпа.
+double GasNetwork::calculateMaxFlowLecture(
+    int sourceId, int sinkId,
+    const std::unordered_map<int, Pipe>& pipes) const {
+    std::unordered_map<int, std::unordered_map<int, double>> capacity;
+
+    for (const auto& connection : connections)
+        for (const auto& input : connection.second)
+            for (const auto& pipeItem : input.second) {
+                capacity[input.first][pipeItem.second] +=
+                    pipes.at(pipeItem.first).getPerformance();
+                capacity[pipeItem.second][input.first] += 0;
+            }
+
+    double maxFlow = 0;
+
+    while (true) {
+        std::unordered_map<int, int> parent;
+        std::queue<int> ready;
+        parent[sourceId] = sourceId;
+        ready.push(sourceId);
+
+        while (!ready.empty() && parent.count(sinkId) == 0) {
+            int current = ready.front();
+            ready.pop();
+
+            for (const auto& edge : capacity[current]) {
+                int next = edge.first;
+                double residual = edge.second;
+                if (residual > 0 && parent.count(next) == 0) {
+                    parent[next] = current;
+                    ready.push(next);
+                }
+            }
+        }
+
+        if (parent.count(sinkId) == 0) break;
+
+        double bottleneck = std::numeric_limits<double>::infinity();
+        for (int current = sinkId; current != sourceId;
+             current = parent[current]) {
+            int previous = parent[current];
+            bottleneck = std::min(
+                bottleneck, capacity[previous][current]);
+        }
+
+        for (int current = sinkId; current != sourceId;
+             current = parent[current]) {
+            int previous = parent[current];
+            capacity[previous][current] -= bottleneck;
+            capacity[current][previous] += bottleneck;
+        }
+
+        maxFlow += bottleneck;
+    }
+
+    return maxFlow;
+}
+
+// Старая версия алгоритма Дейкстры.
+std::vector<int> GasNetwork::findShortestPathOld(
     int sourceId, int sinkId,
     const std::unordered_map<int, Pipe>& pipes,
     double& totalLength) const {
     std::unordered_map<int, std::vector<std::pair<int, int>>> graph;
 
-    for (const auto& connection : connections)
-        for (const auto& input : connection.second)
+    for (const auto& connection : connections) {
+        for (const auto& input : connection.second) {
             for (const auto& pipe : input.second)
                 graph[input.first].push_back({pipe.second, pipe.first});
+        }
+    }
 
     const double infinity = std::numeric_limits<double>::infinity();
     std::unordered_map<int, double> distance;
@@ -230,7 +294,80 @@ std::vector<int> GasNetwork::findShortestPath(
         path.push_back(current);
         if (current == sourceId) break;
     }
+
     std::reverse(path.begin(), path.end());
+    totalLength = distance[sinkId];
+    return path;
+}
+
+// Лекционная версия алгоритма Дейкстры.
+std::vector<int> GasNetwork::findShortestPathLecture(
+    int sourceId, int sinkId,
+    const std::unordered_map<int, Pipe>& pipes,
+    const std::unordered_map<int, CompressorStation>& stations,
+    std::vector<int>& pathPipeIds,
+    double& totalLength) const {
+    std::unordered_map<int, std::vector<std::pair<int, int>>> graph;
+
+    for (const auto& connection : connections)
+        for (const auto& input : connection.second)
+            for (const auto& pipe : input.second) {
+                if (!pipes.at(pipe.first).isRepairing())
+                    graph[input.first].push_back({pipe.second, pipe.first});
+            }
+
+    const double infinity = std::numeric_limits<double>::infinity();
+    std::unordered_map<int, double> distance;
+    std::unordered_map<int, std::pair<int, int>> previous;
+
+    for (const auto& station : stations)
+        distance[station.first] = infinity;
+    distance[sourceId] = 0;
+
+    std::priority_queue<std::pair<double, int>,
+        std::vector<std::pair<double, int>>,
+        std::greater<std::pair<double, int>>> ready;
+
+    ready.push({0, sourceId});
+
+    while (!ready.empty()) {
+        double currentDistance = ready.top().first;
+        int current = ready.top().second;
+        ready.pop();
+
+        if (currentDistance > distance[current]) continue;
+        if (current == sinkId) break;
+
+        for (const auto& edge : graph[current]) {
+            int next = edge.first;
+            int pipeId = edge.second;
+            double weight = pipes.at(pipeId).getWeight();
+            double newDistance = currentDistance + weight;
+
+            if (newDistance < distance[next]) {
+                distance[next] = newDistance;
+                previous[next] = {current, pipeId};
+                ready.push({newDistance, next});
+            }
+        }
+    }
+
+    if (distance[sinkId] == infinity) {
+        totalLength = infinity;
+        pathPipeIds.clear();
+        return {};
+    }
+
+    std::vector<int> path = {sinkId};
+    pathPipeIds.clear();
+    for (int current = sinkId; current != sourceId;
+         current = previous[current].first) {
+        path.push_back(previous[current].first);
+        pathPipeIds.push_back(previous[current].second);
+    }
+
+    std::reverse(path.begin(), path.end());
+    std::reverse(pathPipeIds.begin(), pathPipeIds.end());
     totalLength = distance[sinkId];
     return path;
 }

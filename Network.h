@@ -30,13 +30,24 @@ public:
         const std::unordered_map<int, CompressorStation>& stations,
         bool& hasCycle) const;
 
-    long long calculateMaxFlow(
+    long long calculateMaxFlowOld(
         int sourceId, int sinkId,
         const std::unordered_map<int, Pipe>& pipes) const;
 
-    std::vector<int> findShortestPath(
+    double calculateMaxFlowLecture(
+        int sourceId, int sinkId,
+        const std::unordered_map<int, Pipe>& pipes) const;
+
+    std::vector<int> findShortestPathOld(
         int sourceId, int sinkId,
         const std::unordered_map<int, Pipe>& pipes,
+        double& totalLength) const;
+
+    std::vector<int> findShortestPathLecture(
+        int sourceId, int sinkId,
+        const std::unordered_map<int, Pipe>& pipes,
+        const std::unordered_map<int, CompressorStation>& stations,
+        std::vector<int>& pathPipeIds,
         double& totalLength) const;
 
     friend std::ostream& operator<<(std::ostream& out,

@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 
 namespace {
@@ -32,8 +33,10 @@ void Manager::printMenu() const {
               << "9. Topological sort\n"
               << "10. Save\n"
               << "11. Load\n"
-              << "12. Maximum flow\n"
-              << "13. Shortest path\n"
+              << "12. Maximum flow (old version)\n"
+              << "13. Shortest path (old version)\n"
+              << "14. Maximum flow (lecture version)\n"
+              << "15. Shortest path (lecture version)\n"
               << "0. Exit\n";
 }
 
@@ -391,40 +394,84 @@ bool Manager::readStationPair(int& sourceId, int& sinkId) const {
     return true;
 }
 
-void Manager::showMaxFlow() const {
+void Manager::showMaxFlowOld() const {
     int sourceId, sinkId;
     if (!readStationPair(sourceId, sinkId)) return;
 
-    long long maxFlow = network.calculateMaxFlow(sourceId, sinkId, pipes);
-    std::cout << "Maximum flow: " << maxFlow << " conventional units.\n";
+    long long maxFlow = network.calculateMaxFlowOld(sourceId, sinkId, pipes);
+    std::cout << "Maximum flow (old): " << maxFlow
+              << " conventional units.\n";
     Logger::getInstance().write(
-        "Calculated maximum flow from station " +
+        "Calculated maximum flow by old version from station " +
         std::to_string(sourceId) + " to station " +
         std::to_string(sinkId));
 }
 
-void Manager::showShortestPath() const {
+void Manager::showMaxFlowLecture() const {
+    int sourceId, sinkId;
+    if (!readStationPair(sourceId, sinkId)) return;
+
+    double maxFlow = network.calculateMaxFlowLecture(sourceId, sinkId, pipes);
+    std::cout << "Maximum flow: " << std::fixed << std::setprecision(2)
+              << maxFlow << " m^3/day.\n";
+    Logger::getInstance().write(
+        "Calculated maximum flow by lecture version from station " +
+        std::to_string(sourceId) + " to station " +
+        std::to_string(sinkId));
+}
+
+void Manager::showShortestPathOld() const {
     int sourceId, sinkId;
     if (!readStationPair(sourceId, sinkId)) return;
 
     double totalLength;
-    std::vector<int> path = network.findShortestPath(
+    std::vector<int> path = network.findShortestPathOld(
         sourceId, sinkId, pipes, totalLength);
 
     if (path.empty()) {
         std::cout << "Path not found.\n";
-        Logger::getInstance().write("Shortest path not found");
+        Logger::getInstance().write("Old shortest path not found");
         return;
     }
 
-    std::cout << "Shortest path: ";
+    std::cout << "Shortest path (old): ";
     for (size_t i = 0; i < path.size(); i++) {
         if (i > 0) std::cout << " -> ";
         std::cout << path[i] << " (" << stations.at(path[i]).getName() << ")";
     }
     std::cout << "\nTotal length: " << totalLength << " km\n";
     Logger::getInstance().write(
-        "Calculated shortest path from station " +
+        "Calculated shortest path by old version from station " +
+        std::to_string(sourceId) + " to station " +
+        std::to_string(sinkId));
+}
+
+void Manager::showShortestPathLecture() const {
+    int sourceId, sinkId;
+    if (!readStationPair(sourceId, sinkId)) return;
+
+    double totalLength;
+    std::vector<int> pathPipeIds;
+    std::vector<int> path = network.findShortestPathLecture(
+        sourceId, sinkId, pipes, stations, pathPipeIds, totalLength);
+
+    if (path.empty()) {
+        std::cout << "Path not found.\n";
+        Logger::getInstance().write("Lecture shortest path not found");
+        return;
+    }
+
+    std::cout << "Shortest path: " << path[0]
+              << " (" << stations.at(path[0]).getName() << ")";
+    for (size_t i = 0; i < pathPipeIds.size(); i++) {
+        std::cout << " -- pipe " << pathPipeIds[i] << " --> "
+                  << path[i + 1] << " ("
+                  << stations.at(path[i + 1]).getName() << ")";
+    }
+    std::cout << "\nTotal length: " << std::fixed << std::setprecision(2)
+              << totalLength << " km\n";
+    Logger::getInstance().write(
+        "Calculated shortest path by lecture version from station " +
         std::to_string(sourceId) + " to station " +
         std::to_string(sinkId));
 }
@@ -532,7 +579,7 @@ void Manager::run() {
 
     while (true) {
         printMenu();
-        int command = readValue<int>("Choice: ", 0, 13);
+        int command = readValue<int>("Choice: ", 0, 15);
         Logger::getInstance().write(
             "Selected menu item " + std::to_string(command));
 
@@ -551,8 +598,10 @@ void Manager::run() {
         case 9: showTopologicalSort(); break;
         case 10: save(); break;
         case 11: load(); break;
-        case 12: showMaxFlow(); break;
-        case 13: showShortestPath(); break;
+        case 12: showMaxFlowOld(); break;
+        case 13: showShortestPathOld(); break;
+        case 14: showMaxFlowLecture(); break;
+        case 15: showShortestPathLecture(); break;
         }
     }
 }
